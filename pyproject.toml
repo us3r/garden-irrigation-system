@@ -1,7 +1,7 @@
 [project]
 name = "garden-irrigation-system"
 version = "0.1.0"
-description = "Add your description here"
+description = "ESPHome garden irrigation controller (ESP32-S3, 4 zones, rain sensor)"
 requires-python = ">=3.12"
 dependencies = [
     "esphome>=2026.3.3",

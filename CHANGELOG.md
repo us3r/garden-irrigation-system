@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.0: Utwardzenie (deszcz, HA offline, web UI)
+
+- Naprawa: `api: reboot_timeout: 0s`. Bez podlaczonego HA ESP32 restartowal sie po 15 min i przerywal aktywna strefe
+- Naprawa: czujnik deszczu blokuje start strefy (sprawdzenie w `on_turn_on`), nie tylko wylacza strefy w momencie wykrycia deszczu
+- `web_server` za basic auth (`web_server_username`, `web_server_password` w secrets)
+- Harmonogram HA sprawdza czujnik deszczu przed kazda strefa, wiec deszcz w trakcie przerywa caly cykl
+- Automatyzacja deszczowa w HA tylko powiadamia (wylaczenie robi firmware)
+- Automatyzacje HA na nowej skladni (`triggers`/`actions`, `trigger:`/`action:`)
+- Dokumentacja: fail-open przy przerwanym przewodzie czujnika, interlock programowy, usuniety adres IP z LAN
+
 ## v1.3.0 — Sygnalizacja LED z priorytetami i trybem nocnym
 
 - Centralny skrypt `led_update` zarzadzajacy kolorem/efektem LED wg priorytetow:

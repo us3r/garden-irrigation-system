@@ -36,6 +36,9 @@ logger:
 api:
   encryption:
     key: !secret api_key
+  # Default is 15 min: without HA connected the board would reboot and cut an
+  # active zone off mid-cycle. The device must run standalone.
+  reboot_timeout: 0s
   on_client_connected:
     - script.execute: led_update
   on_client_disconnected:
@@ -51,6 +54,10 @@ ota:
 
 web_server:
   port: 80
+  # Anything that can open valves must not be open to the whole LAN
+  auth:
+    username: !secret web_server_username
+    password: !secret web_server_password
 
 improv_serial:
 
@@ -289,7 +296,8 @@ switch:
       - script.execute: led_update
 
 # --- Irrigation Zone Switches (Relays CH1-CH4) ---
-# Interlock: only one zone can be active at a time
+# Interlock: only one zone can be active at a time (firmware-level, not a
+# hardware interlock: the relays themselves are independent)
 # Auto-off: script with mode:restart fixes double-timer bug
   - platform: gpio
     pin: GPIO1
@@ -300,8 +308,17 @@ switch:
     interlock: &interlock_group [zone_1, zone_2, zone_3, zone_4]
     interlock_wait_time: 2s
     on_turn_on:
-      - script.execute: zone_started
-      - script.execute: zone_auto_off_1
+      # Rain guard: refuse to water while the rain sensor is active.
+      # on_press only fires on the transition into rain, so this blocks
+      # starts (HA, web UI, schedule) while the sensor is already wet.
+      - if:
+          condition:
+            binary_sensor.is_on: rain_sensor
+          then:
+            - switch.turn_off: zone_1
+          else:
+            - script.execute: zone_started
+            - script.execute: zone_auto_off_1
     on_turn_off:
       - script.stop: zone_auto_off_1
       - script.execute: zone_stopped
@@ -315,8 +332,17 @@ switch:
     interlock: *interlock_group
     interlock_wait_time: 2s
     on_turn_on:
-      - script.execute: zone_started
-      - script.execute: zone_auto_off_2
+      # Rain guard: refuse to water while the rain sensor is active.
+      # on_press only fires on the transition into rain, so this blocks
+      # starts (HA, web UI, schedule) while the sensor is already wet.
+      - if:
+          condition:
+            binary_sensor.is_on: rain_sensor
+          then:
+            - switch.turn_off: zone_2
+          else:
+            - script.execute: zone_started
+            - script.execute: zone_auto_off_2
     on_turn_off:
       - script.stop: zone_auto_off_2
       - script.execute: zone_stopped
@@ -330,8 +356,17 @@ switch:
     interlock: *interlock_group
     interlock_wait_time: 2s
     on_turn_on:
-      - script.execute: zone_started
-      - script.execute: zone_auto_off_3
+      # Rain guard: refuse to water while the rain sensor is active.
+      # on_press only fires on the transition into rain, so this blocks
+      # starts (HA, web UI, schedule) while the sensor is already wet.
+      - if:
+          condition:
+            binary_sensor.is_on: rain_sensor
+          then:
+            - switch.turn_off: zone_3
+          else:
+            - script.execute: zone_started
+            - script.execute: zone_auto_off_3
     on_turn_off:
       - script.stop: zone_auto_off_3
       - script.execute: zone_stopped
@@ -345,8 +380,17 @@ switch:
     interlock: *interlock_group
     interlock_wait_time: 2s
     on_turn_on:
-      - script.execute: zone_started
-      - script.execute: zone_auto_off_4
+      # Rain guard: refuse to water while the rain sensor is active.
+      # on_press only fires on the transition into rain, so this blocks
+      # starts (HA, web UI, schedule) while the sensor is already wet.
+      - if:
+          condition:
+            binary_sensor.is_on: rain_sensor
+          then:
+            - switch.turn_off: zone_4
+          else:
+            - script.execute: zone_started
+            - script.execute: zone_auto_off_4
     on_turn_off:
       - script.stop: zone_auto_off_4
       - script.execute: zone_stopped

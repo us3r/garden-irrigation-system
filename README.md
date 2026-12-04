@@ -17,7 +17,7 @@ Cala logika bezpieczenstwa dziala na poziomie firmware — interlock stref, auto
 ## Funkcje
 
 - 4 strefy nawadniania sterowane niezaleznie (interlock — max 1 aktywna)
-- Czujnik deszczu — natychmiastowe wylaczenie stref na poziomie firmware
+- Czujnik deszczu: natychmiastowe wylaczenie stref i blokada startu na poziomie firmware
 - Konfigurowalne max runtime per strefa (slider 5-60 min w HA, domyslnie 30 min)
 - Liczniki czasu pracy per strefa (diagnostyka zuzycia wody / wykrywanie usterek)
 - Harmonogram nawadniania w Home Assistant
@@ -27,7 +27,7 @@ Cala logika bezpieczenstwa dziala na poziomie firmware — interlock stref, auto
 - Buzzer — sygnal startu strefy, ostrzezenie przed auto-off, alarm deszczowy
 - Monitoring WiFi i uptime
 - Fallback AP z captive portal w razie utraty WiFi
-- Lokalny web UI (`http://<ip>`) jako fallback gdy HA niedostepny
+- Lokalny web UI (`http://<ip>`, basic auth) jako fallback gdy HA niedostepny
 - Improv Serial — rekonfiguracja WiFi przez USB bez reflashowania
 
 ### Zabezpieczenia na poziomie firmware
@@ -38,11 +38,11 @@ Cala logika bezpieczenstwa dziala na poziomie firmware — interlock stref, auto
 |----------------|------------|--------------|
 | Interlock stref (max 1 aktywna, 2s przerwa) | Nie | Nie |
 | Auto-off timer (konfigurowalne max runtime) | Nie | Nie |
-| Czujnik deszczu (natychmiastowe wylaczenie) | Nie | Nie |
+| Czujnik deszczu (wylaczenie + blokada startu strefy) | Nie | Nie |
 | Restore mode (ALWAYS_OFF po reboocie) | Nie | Nie |
-| Niezaleznosc od WiFi (reboot_timeout: 0s) | Nie | Nie |
+| Niezaleznosc od WiFi i HA (`wifi` + `api` reboot_timeout: 0s) | Nie | Nie |
 | Fallback AP + captive portal | Nie | Nie |
-| Web server (panel sterowania na porcie 80) | Nie | Tak (LAN) |
+| Web server (panel sterowania na porcie 80, basic auth) | Nie | Tak (LAN) |
 | Improv Serial (rekonfiguracja WiFi po USB) | Nie | Nie |
 
 ## Hardware
@@ -80,7 +80,7 @@ Cala logika bezpieczenstwa dziala na poziomie firmware — interlock stref, auto
 │   └── secrets.yaml.example         # Szablon secrets
 ├── homeassistant/
 │   └── automations/
-│       ├── irrigation_rain_guard.yaml   # Automatyka - ochrona przed deszczem
+│       ├── irrigation_rain_guard.yaml   # Automatyka - powiadomienie o deszczu
 │       └── irrigation_schedule.yaml     # Automatyka - harmonogram nawadniania
 ├── docs/
 │   ├── hardware.md                  # Specyfikacja techniczna
@@ -106,7 +106,11 @@ uv sync
 ```bash
 # Skopiuj i uzupelnij secrets
 cp esphome/secrets.yaml.example esphome/secrets.yaml
-# Edytuj secrets.yaml: wifi_ssid, wifi_password, api_key (base64), ota_password, fallback_password
+# Edytuj secrets.yaml: wifi_ssid, wifi_password, api_key (base64), ota_password, fallback_password,
+# web_server_username, web_server_password
+
+# Walidacja konfiguracji bez kompilacji
+uv run esphome config esphome/irrigation.yaml
 
 # Pierwszy flash (USB-C)
 uv run esphome run esphome/irrigation.yaml
@@ -140,13 +144,14 @@ Skrotowo:
 Domyslny harmonogram (`irrigation_schedule.yaml`):
 - Codziennie o 6:00
 - Kazda strefa po 15 minut, sekwencyjnie
-- Automatyczne pominiecie gdy pada deszcz
+- Sprawdzenie czujnika deszczu przed kazda strefa: deszcz w trakcie przerywa caly cykl
+- Czas strefy musi byc krotszy niz `Max Runtime` w ESP32 (domyslnie 30 min), inaczej auto-off utnie strefe wczesniej
 
 Czasy i kolejnosc stref mozna dostosowac. Interlock gwarantuje ze nawet przy blednej konfiguracji nigdy nie dziala wiecej niz jedna strefa.
 
 ## Diagnostyka
 
-- **Web UI**: `http://<ip>` — pelny panel sterowania, podglad sensorow
+- **Web UI**: `http://<ip>` (login z `secrets.yaml`): pelny panel sterowania, podglad sensorow
 - **Runtime counters**: calkowity czas pracy kazdej strefy widoczny w HA — jesli jedna strefa ma znaczaco wiecej godzin, moze miec zatkana dysze lub uszkodzony zawor
 - **WiFi Signal**: sila sygnalu w dBm — jesli ponizej -75 dBm, rozważ antene zewnetrzna lub zmiane lokalizacji
 - **Logi ESPHome**: `uv run esphome logs esphome/irrigation.yaml --device <IP>`

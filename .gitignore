@@ -14,7 +14,3 @@ __pycache__/
 # IDE
 .vscode/
 .idea/
-
-# Claude
-.claude/
-CLAUDE.md

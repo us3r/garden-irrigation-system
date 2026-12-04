@@ -6,7 +6,7 @@ Cala logika bezpieczenstwa dziala na poziomie firmware ESP32 — niezaleznie od 
 
 **Problem:** Jednoczesne wlaczenie kilku zaworow przeciaza transformator 24V AC (625mA, jeden zawor ~200-300mA).
 
-**Rozwiazanie:** ESPHome `interlock` — tylko jedna strefa moze byc aktywna w danym momencie. Wlaczenie strefy 2 automatycznie wylacza strefe 1.
+**Rozwiazanie:** ESPHome `interlock`: tylko jedna strefa moze byc aktywna w danym momencie. Wlaczenie strefy 2 automatycznie wylacza strefe 1. To interlock programowy (firmware), nie sprzetowy: przekazniki sa niezalezne.
 
 **Dodatkowa ochrona:** `interlock_wait_time: 2s` — 2 sekundy przerwy miedzy wylaczeniem jednej i wlaczeniem drugiej strefy. Daje zaworowi czas na fizyczne zamkniecie zanim otworzy sie nastepny.
 
@@ -42,7 +42,23 @@ script:
 2. LED zmienia kolor na niebieski (sygnalizacja deszczu)
 3. Sygnal dzwiekowy z buzzera
 
-**Debounce:** Asymetryczny filtr — szybkie wykrycie deszczu (500ms), wolne odwolanie (5000ms). "Wykryj szybko, ale nie odwoluj alarmu zanim naprawde wyschnie."
+**Blokada startu:** `on_press` reaguje tylko na moment, w ktorym zaczyna padac. Dlatego kazda strefa sprawdza czujnik w `on_turn_on`: jesli czujnik jest aktywny, strefa od razu sie wylacza (przekaznik zalacza sie na kilka milisekund, zawor nie zdazy sie otworzyc). Dotyczy to wlaczenia z HA, z web UI i z harmonogramu.
+
+```yaml
+on_turn_on:
+  - if:
+      condition:
+        binary_sensor.is_on: rain_sensor
+      then:
+        - switch.turn_off: zone_1
+      else:
+        - script.execute: zone_started
+        - script.execute: zone_auto_off_1
+```
+
+**Debounce:** Asymetryczny filtr: szybkie wykrycie deszczu (500ms), wolne odwolanie (5000ms). "Wykryj szybko, ale nie odwoluj alarmu, dopoki styk nie bedzie otwarty przez 5 s." To debounce, nie pomiar wilgotnosci: o tym, kiedy jest sucho, decyduje sam czujnik.
+
+**Uszkodzony przewod:** czujnik to styk NO na wejsciu z pull-upem. Przerwany przewod wyglada jak "sucho", wiec system wtedy podlewa (fail-open). To swiadomy wybor: awaria czujnika nie blokuje podlewania na stale. Warto okresowo sprawdzic czujnik (zwarcie styku = niebieska dioda).
 
 ```yaml
 filters:
@@ -50,7 +66,7 @@ filters:
   - delayed_off: 5000ms
 ```
 
-**Dodatkowa warstwa:** Automatyzacja w HA (`irrigation_rain_guard.yaml`) jako backup + powiadomienie push.
+**Dodatkowa warstwa:** Automatyzacja w HA (`irrigation_rain_guard.yaml`) wysyla powiadomienie push. Harmonogram sprawdza czujnik przed kazda strefa, wiec deszcz w trakcie przerywa caly cykl.
 
 ## Restore mode
 
@@ -62,14 +78,16 @@ filters:
 restore_mode: ALWAYS_OFF
 ```
 
-## Niezaleznosc od WiFi
+## Niezaleznosc od WiFi i Home Assistant
 
-**Problem:** Domyslnie ESPHome restartuje urzadzenie po 15 min bez WiFi. Jesli strefa jest aktywna podczas utraty WiFi — restart ja przerwie (ALWAYS_OFF), ale tez przerwie caly cykl nawadniania.
+**Problem:** Domyslnie ESPHome restartuje urzadzenie po 15 min bez WiFi i, niezaleznie od tego, po 15 min bez podlaczonego klienta API (Home Assistant). Restart przerywa aktywna strefe (ALWAYS_OFF) i caly cykl nawadniania.
 
-**Rozwiazanie:** `reboot_timeout: 0s` — ESP32 nie restartuje sie przy utracie WiFi. Kontynuuje prace, konczy cykl nawadniania. Auto-off timer i interlock dzialaja niezaleznie od WiFi.
+**Rozwiazanie:** `reboot_timeout: 0s` w obu sekcjach. ESP32 nie restartuje sie przy utracie WiFi ani HA, konczy biezacy cykl. Auto-off timer i interlock dzialaja niezaleznie od sieci.
 
 ```yaml
 wifi:
+  reboot_timeout: 0s
+api:
   reboot_timeout: 0s
 ```
 
@@ -83,7 +101,9 @@ wifi:
 
 **Problem:** HA jest offline — jak sterowac nawadnianiem?
 
-**Rozwiazanie:** Lokalny web server na porcie 80 (`http://192.168.254.235`). Pelny panel sterowania: wlaczanie/wylaczanie stref, podglad sensorow, zmiana max runtime.
+**Rozwiazanie:** Lokalny web server na porcie 80 (`http://<ip>`). Pelny panel sterowania: wlaczanie/wylaczanie stref, podglad sensorow, zmiana max runtime.
+
+**Basic auth:** panel moze otwierac zawory, wiec nie moze byc dostepny dla kazdego w sieci. Login i haslo sa w `secrets.yaml` (`web_server_username`, `web_server_password`). Najlepiej trzymac urzadzenie w osobnym VLAN-ie IoT.
 
 ## Improv Serial
 
@@ -122,14 +142,14 @@ wifi:
 |----------------|-------------|------------|--------------|
 | Interlock stref | Firmware | Nie | Nie |
 | Auto-off timer | Firmware | Nie | Nie |
-| Czujnik deszczu | Firmware + HA | Nie (firmware wystarczy) | Nie |
+| Czujnik deszczu (wylaczenie + blokada startu) | Firmware | Nie | Nie |
 | Restore mode | Firmware | Nie | Nie |
-| WiFi independence | Firmware | Nie | Nie |
+| Niezaleznosc od WiFi i HA | Firmware | Nie | Nie |
 | Fallback AP | Firmware | Nie | Nie |
-| Web server | Firmware | Nie | Tak (LAN) |
+| Web server (basic auth) | Firmware | Nie | Tak (LAN) |
 | Improv Serial | Firmware | Nie | Nie (USB) |
 | Sygnalizacja LED | Firmware | Nie | Nie |
 | Night mode | Firmware + HA | Do sterowania tak | Nie |
 | Runtime counters | Firmware + HA | Do podgladu tak | Tak |
-| Rain guard automation | HA | Tak | Tak |
+| Powiadomienie o deszczu | HA | Tak | Tak |
 | Harmonogram | HA | Tak | Tak |

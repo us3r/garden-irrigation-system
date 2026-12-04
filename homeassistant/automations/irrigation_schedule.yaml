@@ -1,38 +1,58 @@
 alias: "Irrigation - Morning Schedule"
-description: "Run irrigation zones sequentially every morning"
-trigger:
-  - platform: time
+description: >-
+  Run irrigation zones sequentially every morning. The rain check before each
+  zone stops the whole run if it starts raining mid-schedule. Keep the zone
+  duration below the controller's Max Runtime (default 30 min), otherwise the
+  firmware auto-off cuts the zone short.
+triggers:
+  - trigger: time
     at: "06:00:00"
-condition:
+actions:
+  # Zone 1 - 15 min
   - condition: state
     entity_id: binary_sensor.garden_irrigation_rain_sensor
     state: "off"
-action:
-  # Zone 1 - 15 min
-  - service: switch.turn_on
-    entity_id: switch.garden_irrigation_zone_1
+  - action: switch.turn_on
+    target:
+      entity_id: switch.garden_irrigation_zone_1
   - delay: "00:15:00"
-  - service: switch.turn_off
-    entity_id: switch.garden_irrigation_zone_1
+  - action: switch.turn_off
+    target:
+      entity_id: switch.garden_irrigation_zone_1
 
   # Zone 2 - 15 min
-  - service: switch.turn_on
-    entity_id: switch.garden_irrigation_zone_2
+  - condition: state
+    entity_id: binary_sensor.garden_irrigation_rain_sensor
+    state: "off"
+  - action: switch.turn_on
+    target:
+      entity_id: switch.garden_irrigation_zone_2
   - delay: "00:15:00"
-  - service: switch.turn_off
-    entity_id: switch.garden_irrigation_zone_2
+  - action: switch.turn_off
+    target:
+      entity_id: switch.garden_irrigation_zone_2
 
   # Zone 3 - 15 min
-  - service: switch.turn_on
-    entity_id: switch.garden_irrigation_zone_3
+  - condition: state
+    entity_id: binary_sensor.garden_irrigation_rain_sensor
+    state: "off"
+  - action: switch.turn_on
+    target:
+      entity_id: switch.garden_irrigation_zone_3
   - delay: "00:15:00"
-  - service: switch.turn_off
-    entity_id: switch.garden_irrigation_zone_3
+  - action: switch.turn_off
+    target:
+      entity_id: switch.garden_irrigation_zone_3
 
   # Zone 4 - 15 min
-  - service: switch.turn_on
-    entity_id: switch.garden_irrigation_zone_4
+  - condition: state
+    entity_id: binary_sensor.garden_irrigation_rain_sensor
+    state: "off"
+  - action: switch.turn_on
+    target:
+      entity_id: switch.garden_irrigation_zone_4
   - delay: "00:15:00"
-  - service: switch.turn_off
-    entity_id: switch.garden_irrigation_zone_4
+  - action: switch.turn_off
+    target:
+      entity_id: switch.garden_irrigation_zone_4
 mode: single
